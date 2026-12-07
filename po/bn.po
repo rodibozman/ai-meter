@@ -106,18 +106,6 @@ msgid "Percentage and bar"
 msgstr "শতাংশ ও বার"
 
 #: src/prefs.js
-msgid "Language"
-msgstr "ভাষা"
-
-#: src/prefs.js
-msgid "Automatic follows the system language, or English when there is no translation for it."
-msgstr "\"স্বয়ংক্রিয়\" সিস্টেমের ভাষা অনুসরণ করে; সেই ভাষার অনুবাদ না থাকলে ইংরেজি দেখায়।"
-
-#: src/prefs.js
-msgid "Automatic"
-msgstr "স্বয়ংক্রিয়"
-
-#: src/prefs.js
 msgid "Top bar"
 msgstr "টপ বার"
 

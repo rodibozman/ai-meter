@@ -1,75 +1,19 @@
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
-import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
-
-import {_, N_, LANGUAGES, pickLanguage, catalogFile, parseCatalog, setCatalog} from './i18n.js';
-
-const DISPLAY_MODES = [
-    ['percent', N_('Percentage')],
-    ['bar', N_('Small bar')],
-    ['both', N_('Percentage and bar')],
-];
+import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 export default class AiMeterPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
-        let page = this._buildPage(settings);
-        window.add(page);
-
-        // A new language rebuilds the page in it. From an idle callback: the
-        // change comes from the language row's own signal, and that row is
-        // destroyed with the old page.
-        let idleId = 0;
-        const languageId = settings.connect('changed::language', () => {
-            if (idleId)
-                return;
-            idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-                idleId = 0;
-                window.remove(page);
-                page = this._buildPage(settings);
-                window.add(page);
-                return GLib.SOURCE_REMOVE;
-            });
-        });
-        window.connect('close-request', () => {
-            settings.disconnect(languageId);
-            if (idleId)
-                GLib.source_remove(idleId);
-            idleId = 0;
-            return false;
-        });
-    }
-
-    _loadTexts(settings) {
-        const lang = pickLanguage(settings.get_string('language'), GLib.get_language_names());
-        // A synchronous read: the window runs in its own process, not in the
-        // Shell, and the page is built at once.
-        try {
-            setCatalog(lang === 'en' ? new Map() : parseCatalog(catalogFile(this.path, lang).load_contents(null)[1]));
-        } catch (e) {
-            console.warn(`[ai-meter] cannot read the ${lang} translation, using English: ${e.message}`);
-            setCatalog(new Map());
-        }
-    }
-
-    _buildPage(settings) {
-        this._loadTexts(settings);
         const page = new Adw.PreferencesPage({title: 'AI Meter', icon_name: 'preferences-system-symbolic'});
-
-        const general = new Adw.PreferencesGroup();
-        page.add(general);
-        // Language names stay in their own language, so anyone can find theirs.
-        general.add(this._combo(settings, 'language', _('Language'),
-            _('Automatic follows the system language, or English when there is no translation for it.'),
-            [['', _('Automatic')], ...LANGUAGES]));
+        window.add(page);
 
         const panel = new Adw.PreferencesGroup({title: _('Top bar')});
         page.add(panel);
         panel.add(this._combo(settings, 'panel-display', _('Show'), _('What the 5-hour window looks like in the bar'),
-            DISPLAY_MODES.map(([key, label]) => [key, _(label)])));
+            [['percent', _('Percentage')], ['bar', _('Small bar')], ['both', _('Percentage and bar')]]));
         panel.add(this._switch(settings, 'show-icon', _('Show icon')));
         panel.add(this._switch(settings, 'show-weekly', _('Also show the weekly percentage'),
             _('Shown after the 5-hour one, e.g. "12% · 40%"')));
@@ -97,7 +41,6 @@ export default class AiMeterPreferences extends ExtensionPreferences {
             subtitle: _('The file Claude Code writes when you sign in. Only the access token is read; nothing is written.'),
         });
         data.add(hint);
-        return page;
     }
 
     // A drop-down for a string key, `choices` being [value, label] pairs.

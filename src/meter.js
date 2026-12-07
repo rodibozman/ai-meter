@@ -3,10 +3,10 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 
+import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {_, fmt} from './i18n.js';
-import {formatDuration, formatResetClock, limitName} from './usage.js';
+import {formatDuration, formatResetClock, limitName, fmt} from './usage.js';
 import {isExhausted} from './polling.js';
 
 // St.BoxLayout's `vertical` is deprecated from GNOME 48 in favour of

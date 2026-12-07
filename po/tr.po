@@ -106,18 +106,6 @@ msgid "Percentage and bar"
 msgstr "Yüzde ve çubuk"
 
 #: src/prefs.js
-msgid "Language"
-msgstr "Dil"
-
-#: src/prefs.js
-msgid "Automatic follows the system language, or English when there is no translation for it."
-msgstr "\"Otomatik\", sistem dilini kullanır; o dil için çeviri yoksa İngilizce gösterilir."
-
-#: src/prefs.js
-msgid "Automatic"
-msgstr "Otomatik"
-
-#: src/prefs.js
 msgid "Top bar"
 msgstr "Üst çubuk"
 

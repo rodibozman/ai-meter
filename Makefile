@@ -14,7 +14,7 @@ uninstall:
 
 # Zip in the layout extensions.gnome.org and `gnome-extensions install` expect.
 # No gschemas.compiled: both compile the schema at install time. No .po: the
-# translations ship as the JSON of src/locale/.
+# translations ship as the .mo files of src/locale/.
 zip: schema
 	rm -rf $(DIST) && mkdir -p $(DIST)
 	cd src && zip -qr ../$(ZIP) . -x '*.orig' '*~' 'schemas/gschemas.compiled'
@@ -33,7 +33,7 @@ lint: node_modules/.package-lock.json
 schema:
 	glib-compile-schemas --strict src/schemas
 
-# The JSON catalogs the extension reads, from po/. Committed, so that install.sh
+# The .mo files gettext reads, built from po/. Committed, so that install.sh
 # and the zip need no build step; make test fails when they are out of date.
 locale:
 	gjs -m tools/build-locale.js
