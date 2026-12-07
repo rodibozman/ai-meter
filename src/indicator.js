@@ -6,17 +6,17 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Soup from 'gi://Soup';
 
+import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {
-    fetchUsage, readCredentials, CredentialsWatcher, defaultCredentialsPath, formatDuration, USER_AGENT,
+    fetchUsage, readCredentials, CredentialsWatcher, defaultCredentialsPath, formatDuration, fmt, USER_AGENT,
 } from './usage.js';
 import {
     severity, isExhausted, panelLimit, fetchWait, retryAfterError, isCredentialsError, isNewLogin, initialDelay,
 } from './polling.js';
 import {Bar, MeterItem, setSeverityClass} from './meter.js';
-import {_, fmt} from './i18n.js';
 
 const MENU_TICK_SECONDS = 30;
 // Delay between a write of the credentials file and the fetch it triggers,

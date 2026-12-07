@@ -42,7 +42,6 @@ Click the indicator, then **Settings** (or use the Extensions app):
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Language | Automatic | One of the 14 languages below. Automatic follows the system language, or English when there is no translation for it |
 | Show | Percentage | Percentage, a small bar, or both, in the top bar |
 | Show icon | on | The gauge icon before the number |
 | Also show the weekly percentage | off | `12% · 40%` instead of `12%` |
@@ -61,13 +60,10 @@ When the token expires, the bar shows `expired`: open Claude Code (run `claude` 
 
 ## Translations
 
-The texts are in English, Arabic, Bengali, Chinese (simplified), French, Hindi, Indonesian, Italian, Japanese, Portuguese (Brazil), Russian, Spanish, Turkish and Urdu, one gettext file per language in `po/`. Automatic picks the first system language with a translation; Portuguese from Portugal gets the Brazilian one, Traditional Chinese gets English. To add a language:
+The texts are in English, Arabic, Bengali, Chinese (simplified), French, Hindi, Indonesian, Italian, Japanese, Portuguese (Brazil), Russian, Spanish, Turkish and Urdu, one gettext file per language in `po/`. The extension follows the language of GNOME Shell through gettext, like the rest of the desktop: the first of your system languages that has a translation, otherwise English. Portuguese from Portugal and Traditional Chinese get English unless you list `pt_BR` or `zh_CN` after them (Settings › System › Region & Language, or `LANGUAGE=pt_PT:pt_BR`). To add a language:
 
 1. Copy `po/ai-meter.pot` to `po/<code>.po` (e.g. `de.po`) and fill in each `msgstr`, with any `.po` editor (Poedit, GNOME Translation Editor) or by hand.
-2. Add `['<code>', '<name of the language in that language>']` to `LANGUAGES` in `src/i18n.js`.
-3. Run `make locale`, which writes `src/locale/<code>.json`, the file the extension reads, then `make test`: it checks that every text is translated and that each translation keeps its `{placeholders}`, `commands` and paths, and adds no link.
-
-The extension reads these translations itself rather than through GNOME's gettext, so that the Language setting can differ from the system language.
+2. Run `make locale`, which writes `src/locale/<code>/LC_MESSAGES/ai-meter@rodibozman.github.io.mo`, the compiled file gettext reads (no gettext tools needed, `tools/po.js` writes it), then `make test`: it checks that every text is translated, that each `.mo` is up to date, and that each translation keeps its `{placeholders}`, `commands` and paths, and adds no link.
 
 ## Troubleshooting
 
@@ -83,7 +79,7 @@ make zip     # dist/ai-meter@rodibozman.github.io.shell-extension.zip
 make uninstall
 ```
 
-Sources live in `src/`. `usage.js` (fetch and parse) and `polling.js` (when to fetch, backoff) have no Shell dependency, so `make test` runs them offline under plain `gjs`: `test/parse.js` (parsing and formatting), `test/credentials.js` (the credentials file), `test/http.js` (every HTTP status, against a local server) and `test/polling.js` (refresh timing) and `test/i18n.js` (language choice and the translation files). `make lint` also runs shellcheck on `install.sh` when it is installed.
+Sources live in `src/`. `usage.js` (fetch and parse) and `polling.js` (when to fetch, backoff) have no Shell dependency, so `make test` runs them offline under plain `gjs`: `test/parse.js` (parsing and formatting), `test/credentials.js` (the credentials file), `test/http.js` (every HTTP status, against a local server) and `test/polling.js` (refresh timing) and `test/i18n.js` (the translation files, and gettext reading them when the `en_US.UTF-8` locale exists). `make lint` also runs shellcheck on `install.sh` when it is installed.
 
 ## License
 

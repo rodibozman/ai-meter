@@ -1,12 +1,11 @@
-// Offline tests of src/i18n.js, tools/po.js and of the translation files in
-// po/ and src/locale/: `gjs -m test/i18n.js` from the repo root.
+// Offline tests of tools/po.js, of the translation files in po/ and src/locale/
+// and of gettext reading them: `gjs -m test/i18n.js` from the repo root.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
-import {_, fmt, pickLanguage, setCatalog, catalogFile, parseCatalog, loadCatalog, LANGUAGES} from '../src/i18n.js';
-import {parsePo, catalogJson} from '../tools/po.js';
-import {formatDuration, formatResetClock, limitName} from '../src/usage.js';
-import {assert, assertEqual, assertThrows, main} from './harness.js';
+import {fmt, GETTEXT_DOMAIN} from '../src/usage.js';
+import {parsePo, moBytes, parseMo, moHeader} from '../tools/po.js';
+import {assert, assertEqual, main} from './harness.js';
 
 function readText(path) {
     const [, bytes] = Gio.File.new_for_path(path).load_contents(null);
@@ -39,32 +38,31 @@ function keptParts(s) {
     ];
 }
 
-main(async () => {
+function listDir(path) {
+    const names = [];
+    const dir = Gio.File.new_for_path(path).enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+    for (let info = dir.next_file(null); info; info = dir.next_file(null))
+        names.push(info.get_name());
+    return names.sort();
+}
+
+// What test/gettext-child.js prints when run with these LANGUAGE and LC_ALL.
+function inLanguage(language, lcAll) {
+    let env = GLib.get_environ();
+    env = GLib.environ_setenv(env, 'LANGUAGE', language, true);
+    env = GLib.environ_setenv(env, 'LC_ALL', lcAll, true);
+    const [, out, err, status] = GLib.spawn_sync(null, ['gjs', '-m', 'test/gettext-child.js'], env, GLib.SpawnFlags.SEARCH_PATH, null);
+    if (status !== 0)
+        throw new Error(`test/gettext-child.js failed: ${new TextDecoder().decode(err)}`);
+    return JSON.parse(new TextDecoder().decode(out));
+}
+
+main(() => {
     // fmt
     assert(fmt('{a} and {b}', {a: 1, b: 'x'}) === '1 and x', 'placeholders replaced');
     assert(fmt('{a}{a}', {a: 2}) === '22', 'a placeholder used twice');
     assert(fmt('{missing} {a}', {a: 0}) === '{missing} 0', 'unknown placeholder kept, 0 shown');
     assert(fmt('{toString}', {}) === '{toString}', 'inherited properties are not values');
-
-    // pickLanguage: the setting, else the system's first language with a
-    // translation, else English.
-    assertEqual(LANGUAGES.map(([code]) => code), ['en', 'ar', 'bn', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'pt_BR', 'ru', 'tr', 'ur', 'zh_CN'], 'English and 13 translations');
-    assert(pickLanguage('it', ['fr_FR.UTF-8', 'fr_FR', 'fr', 'C']) === 'it', 'the setting wins');
-    assert(pickLanguage('', ['fr_FR.UTF-8', 'fr_FR', 'fr', 'C']) === 'fr', 'empty setting follows the system');
-    assert(pickLanguage('', ['it_CH.UTF-8@euro']) === 'it', 'region, encoding and modifier ignored');
-    assert(pickLanguage('', ['de_DE.UTF-8', 'de', 'it', 'C']) === 'it', 'first system language with a translation');
-    assert(pickLanguage('', ['de_DE.UTF-8', 'de_DE', 'de', 'C']) === 'en', 'no translation: English');
-    assert(pickLanguage('', ['C']) === 'en', 'C locale: English');
-    assert(pickLanguage('de', ['fr']) === 'fr', 'a setting without a translation follows the system');
-    assert(pickLanguage('', ['en_GB.UTF-8', 'fr']) === 'en', 'English listed first wins over French');
-    assert(pickLanguage('pt_BR', ['fr']) === 'pt_BR' && pickLanguage('pt', ['fr']) === 'fr', 'a setting must be a code exactly');
-    assert(pickLanguage('', ['pt_BR.UTF-8', 'pt_BR', 'pt', 'C']) === 'pt_BR', 'Brazilian Portuguese');
-    assert(pickLanguage('', ['pt_PT.UTF-8', 'pt_PT', 'pt', 'C']) === 'pt_BR', 'Portugal falls back to Brazilian Portuguese');
-    assert(pickLanguage('', ['zh_CN.UTF-8', 'zh_CN', 'zh', 'C']) === 'zh_CN', 'Simplified Chinese');
-    assert(pickLanguage('', ['zh_SG.UTF-8']) === 'zh_CN', 'Singapore uses Simplified Chinese');
-    assert(pickLanguage('', ['zh_TW.UTF-8', 'zh_TW', 'zh', 'C']) === 'en', 'Traditional Chinese is not Simplified: English');
-    assert(pickLanguage('', ['es_MX.UTF-8', 'es_MX', 'es', 'C']) === 'es', 'any Spanish region');
-    assert(pickLanguage('', ['ar_EG.UTF-8']) === 'ar' && pickLanguage('', ['ur_PK']) === 'ur', 'Arabic and Urdu');
 
     // parsePo
     const po = parsePo([
@@ -114,20 +112,20 @@ main(async () => {
     assert(parsePo('').size === 0, 'empty file');
     assert(parsePo('msgid "a"\r\nmsgstr "b"\r\n').get('a') === 'b', 'CRLF line ends');
 
-    // catalogJson and parseCatalog: what the extension reads is what parsePo read.
-    const json = catalogJson(po);
-    assert(json.endsWith('}\n') && json.includes('\n    "Refresh": "Actualiser",\n'), 'one translation per line');
-    assertEqual([...parseCatalog(new TextEncoder().encode(json)).entries()], [...po.entries()], 'JSON round trip, order kept');
-    assert(parseCatalog(new TextEncoder().encode(catalogJson(new Map()))).size === 0, 'empty catalog');
+    // moBytes and parseMo: a round trip, header first, msgids in byte order.
+    const mo = moBytes(po, moHeader('fr'));
+    const back = parseMo(mo);
+    assertEqual([...back.keys()], ['', 'Escapes', 'Last', 'Refresh', 'Two lines'], 'header and msgids sorted');
+    assert(back.get('') === 'Content-Type: text/plain; charset=UTF-8\nLanguage: fr\n', 'header says UTF-8 and the language');
+    assertEqual([...back.entries()].slice(1).sort(), [...po.entries()].sort(), 'translations kept');
+    assertEqual([...parseMo(moBytes(new Map([['b', 'β'], ['é', 'e'], ['a', 'α'], ['z', 'ζ']]), '')).keys()], ['', 'a', 'b', 'z', 'é'], 'non-ASCII msgid sorted by its bytes');
+    const again = moBytes(po, moHeader('fr'));
+    assert(again.length === mo.length && again.every((b, i) => b === mo[i]), 'same input, same bytes');
+    assert(parseMo(moBytes(new Map(), '')).size === 1, 'empty catalog has only the header');
 
-    // _() and the catalog.
-    setCatalog(new Map([['Refresh', 'Actualiser']]));
-    assert(_('Refresh') === 'Actualiser' && _('Settings') === 'Settings', 'translated, else English');
-    setCatalog(new Map());
-    assert(_('Refresh') === 'Refresh', 'empty catalog is English');
-
-    assert((await loadCatalog('src', 'en')).size === 0, 'English has no file');
-    await assertThrows(() => loadCatalog('src', 'xx'), 'a missing file throws');
+    // The gettext domain: the one GNOME Shell binds is the one usage.js asks.
+    const metadata = JSON.parse(readText('src/metadata.json'));
+    assert(metadata['gettext-domain'] === GETTEXT_DOMAIN, `metadata.json gettext-domain is ${GETTEXT_DOMAIN}`);
 
     // The translation files: the template lists every string of src/, each
     // language translates all of them and keeps what must not change, and
@@ -136,15 +134,16 @@ main(async () => {
     assert(ids.size > 50, `${ids.size} strings found in src/`);
     const pot = parsePo(readText('po/ai-meter.pot').replace(/^msgstr ""$/gm, 'msgstr "-"'));
     assertEqual([...pot.keys()].sort(), [...ids].sort(), 'po/ai-meter.pot lists exactly the strings of src/');
-    const built = [];
-    const locale = Gio.File.new_for_path('src/locale').enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
-    for (let info = locale.next_file(null); info; info = locale.next_file(null))
-        built.push(info.get_name());
-    assertEqual(built.sort(), LANGUAGES.slice(1).map(([code]) => `${code}.json`).sort(), 'src/locale/ has one file per language, nothing else');
-    for (const [code] of LANGUAGES.slice(1)) {
+    const codes = listDir('po').filter(name => name.endsWith('.po')).map(name => name.slice(0, -3));
+    assert(codes.length === 13, `${codes.length} languages in po/`);
+    assertEqual(listDir('src/locale'), codes, 'src/locale/ has one directory per .po, nothing else');
+    for (const code of codes) {
+        assertEqual(listDir(`src/locale/${code}`), ['LC_MESSAGES'], `${code}: only LC_MESSAGES`);
+        assertEqual(listDir(`src/locale/${code}/LC_MESSAGES`), [`${GETTEXT_DOMAIN}.mo`], `${code}: only ${GETTEXT_DOMAIN}.mo`);
         const catalog = parsePo(readText(`po/${code}.po`));
-        assert(readText(`src/locale/${code}.json`) === catalogJson(catalog), `${code}: src/locale/${code}.json is up to date with po/${code}.po (run make locale)`);
-        assertEqual([...(await loadCatalog('src', code)).entries()], [...catalog.entries()], `${code}: loadCatalog reads the translations of po/${code}.po`);
+        const [, built] = Gio.File.new_for_path(`src/locale/${code}/LC_MESSAGES/${GETTEXT_DOMAIN}.mo`).load_contents(null);
+        const expected = moBytes(catalog, moHeader(code));
+        assert(built.length === expected.length && built.every((b, i) => b === expected[i]), `${code}: its .mo is up to date with po/${code}.po (run make locale)`);
         assertEqual([...ids].filter(id => !catalog.has(id)), [], `${code}: every string translated`);
         assertEqual([...catalog.keys()].filter(id => !ids.has(id)), [], `${code}: no unused string`);
         for (const [id, str] of catalog) {
@@ -154,14 +153,16 @@ main(async () => {
         }
     }
 
-    // Formatting in another language.
-    setCatalog(parseCatalog(catalogFile('src', 'fr').load_contents(null)[1]));
-    assert(formatDuration((2 * 60 + 5) * 60000) === '2 h 05', 'French duration');
-    assert(limitName({name: 'Weekly, Fable', scope: 'Fable'}) === 'Hebdomadaire, Fable', 'French scoped name keeps the model');
-    assert(limitName({name: '5-hour window', scope: null}) === 'Fenêtre de 5 heures', 'French fixed name');
-    const wednesday = GLib.DateTime.new_local(2026, 11, 4, 6, 0, 0).to_unix() * 1000;
-    assert(formatResetClock(wednesday, wednesday - 86400000) === 'mer. 06:00', 'French day name');
-    setCatalog(new Map());
-    assert(formatResetClock(wednesday, wednesday - 86400000) === 'Wed 06:00', 'English day name, whatever the system locale');
-    assert(limitName({name: 'Weekly, Fable', scope: 'Fable'}) === 'Weekly, Fable', 'English scoped name');
+    // GLib's gettext reading src/locale/ in a process of its own, as in the
+    // Shell. Needs the en_US.UTF-8 locale: with LC_ALL=C gettext ignores
+    // LANGUAGE.
+    const french = inLanguage('fr', 'en_US.UTF-8');
+    if (!french.utf8) {
+        print('skip: no en_US.UTF-8 locale on this machine, gettext not exercised');
+        return;
+    }
+    assertEqual(french, {utf8: true, duration: '2 h 05', scoped: 'Hebdomadaire, Fable', fixed: 'Fenêtre de 5 heures', day: 'mer. 06:00'}, 'French through gettext');
+    assertEqual(inLanguage('de:it', 'en_US.UTF-8').fixed, 'Finestra di 5 ore', 'first language with a translation');
+    assertEqual(inLanguage('pt_BR', 'en_US.UTF-8').fixed, 'Janela de 5 horas', 'Brazilian Portuguese, a translation with a region');
+    assertEqual(inLanguage('de', 'en_US.UTF-8'), {utf8: true, duration: '2h 05m', scoped: 'Weekly, Fable', fixed: '5-hour window', day: 'Wed 06:00'}, 'no translation: English');
 });

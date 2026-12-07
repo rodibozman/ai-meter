@@ -106,18 +106,6 @@ msgid "Percentage and bar"
 msgstr "パーセントとバー"
 
 #: src/prefs.js
-msgid "Language"
-msgstr "言語"
-
-#: src/prefs.js
-msgid "Automatic follows the system language, or English when there is no translation for it."
-msgstr "「自動」ではシステムの言語を使い、その言語の翻訳がない場合は英語で表示します。"
-
-#: src/prefs.js
-msgid "Automatic"
-msgstr "自動"
-
-#: src/prefs.js
 msgid "Top bar"
 msgstr "トップバー"
 

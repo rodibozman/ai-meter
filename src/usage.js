@@ -5,7 +5,19 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Soup from 'gi://Soup';
 
-import {_, N_, fmt} from './i18n.js';
+// GNOME Shell binds this domain, the gettext-domain of metadata.json, to the
+// extension's locale/ when it loads it. The Shell's own gettext() is not
+// imported here, to keep this module free of Shell imports; outside the
+// Shell the domain is unbound and the texts stay English.
+export const GETTEXT_DOMAIN = 'ai-meter@rodibozman.github.io';
+const _ = msgid => GLib.dgettext(GETTEXT_DOMAIN, msgid);
+// Marks a string for translation where it is defined; _() translates it where it is shown.
+const N_ = msgid => msgid;
+
+/** Replaces each `{name}` in `template` with `values[name]`. */
+export function fmt(template, values) {
+    return template.replace(/\{(\w+)\}/g, (all, name) => Object.hasOwn(values, name) ? String(values[name]) : all);
+}
 
 export const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 export const USER_AGENT = 'ai-meter/0.1.8 (+https://github.com/rodibozman/ai-meter)';
@@ -319,7 +331,7 @@ export function formatDuration(ms, roundUp = true) {
 
 /**
  * Local clock time of a reset: "13:00" today, "Wed 06:00" otherwise, the
- * day in the extension's language.
+ * day in the language of the Shell.
  * Rounded to the nearest minute: the API's `resets_at` lands a fraction of
  * a second either side of the hour, and 12:59:59.9 must read 13:00.
  */
