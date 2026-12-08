@@ -42,5 +42,14 @@
       <default>''</default>
       <summary>Path of Claude Code's credentials file (empty = ~/.claude/.credentials.json)</summary>
     </key>
+    <!-- Unused since the translations went to gettext. Kept because GNOME
+         Shell keeps running the code of the version it loaded until the next
+         login, and that code reads this key whenever it is enabled again
+         (unlocking the screen, for one): without it, the extension of 0.1.8
+         or older shows nothing after an upgrade, until the next login. -->
+    <key name="language" type="s">
+      <default>''</default>
+      <summary>Unused (was the language of the extension before 0.1.9)</summary>
+    </key>
   </schema>
 </schemalist>
